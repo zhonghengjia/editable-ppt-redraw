@@ -1,5 +1,29 @@
 # Changes
 
+## 3.30.0 — 2026-12-12 — inspect and revise native drawings
+
+- Check axis stations, dependents, text spans and free guides from the same plan used to revise a new PPTX. Restore named native vectors from a digest-bound reviewed version and recheck the serialized result.
+- Capture component members, transforms, paint, geometry and visibility at build time. Compare editing groups and the order of overlapping objects on readback.
+- Detect connected losses and additions between color probes. Keep visible support separate from independently evidenced backing layers beneath opaque foreground objects.
+- [Instructions](references/native-revision.md) · [Implementation study](research/2026-12-12-editable-repair.md)
+
+## 3.29.0 — 2026-12-03 — isolated edit surfaces
+
+- Trace a signed owner mask once and apply source-observed native paint. Keep textured owners on their existing route.
+- Verify declared single-fill surfaces on readback. Export requested PowerPoint units independently and check source-marked transparency, paint coverage, hue and tonal variation; use the existing Pixelmatch engine for registered fine-detail comparisons.
+
+## 3.28.0 — 2026-12-03 — reopen authored objects and localize changes
+
+- Verify authored labels, rectangle appearance, visible state, explicit stacking and supported full-label occlusion by reading the saved PPTX against the resolved source inventory.
+- Reuse the manifest's straight-connector specification during both build and later inspection. Validate source and target ports, arrowheads and visible stroke.
+- Add a reproducible mutation campaign and normal controls. In 50 synthetic layouts, version 3.27 allowed 1,000 of 1,300 injected faults through. Version 3.28 identified the intended object and property in all 1,300 and accepted all 300 controls. Ten layouts were withheld during development. A separate 12-case check included hybrid picture edits, foreground covers and connector strokes.
+
+## 3.27.0 — 2026-12-02 — source-bound native tables
+
+- Build a named PowerPoint table from an observed rectangular grid through the existing prepare/build route. Preserve measured tracks, explicit blanks, merged headers, cell text, fills and border styles.
+- Audit the saved grid against the bound source inventory by table ID, row and column. Report moved values, changed fills, unexpected merges or track changes. See the [20-skill comparison](research/2026-12-02-slide-skills.md).
+- Compare actual row heights and column widths from a fresh Microsoft PowerPoint render. Report native table reflow separately from file structure.
+
 ## 3.26.0 — 2026-11-18 — diagnose and correct native text layout
 
 - Collect rendered line counts with existing PowerPoint evidence. Report named

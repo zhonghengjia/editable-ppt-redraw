@@ -43,12 +43,19 @@ try {
     Release-TestCom $shapes; $shapes=$null; Release-TestCom $slide; $slide=$null
     $slide=$slides.Add(2,12); $shapes=$slide.Shapes
     $other=$shapes.AddTextbox(1,30,40,300,50); $other.Name='second-slide-label'; $other.TextFrame.TextRange.Text='Second slide'; Release-TestCom $other
+    $grid=$shapes.AddTable(2,2,30,120,260,100); $grid.Name='measured-grid'
+    $grid.Table.Columns.Item(1).Width=90
+    $grid.Table.Rows.Item(2).Height=60
+    Release-TestCom $grid
     $deck.SaveAs($fixture,24); $deck.Close(); Release-TestCom $deck; $deck=$null
     Release-TestCom $shapes; $shapes=$null; Release-TestCom $slide; $slide=$null; Release-TestCom $slides; $slides=$null
     $hash=(Get-FileHash -LiteralPath $fixture).Hash
     $run=Run-Utility $fixture (Join-Path $root 'render-only')
     Assert-Test ($run.code -eq 0) 'Render-only invocation without EditPlan'
     $renderOnly=Get-Content -LiteralPath (Join-Path $root 'render-only/office-evidence.json') -Raw|ConvertFrom-Json
+    $tracks=$renderOnly.slides[1].shapes | Where-Object name -eq 'measured-grid'
+    Assert-Test ($tracks.column_widths_pt.Count -eq 2 -and $tracks.row_heights_pt.Count -eq 2 -and
+        [math]::Abs($tracks.column_widths_pt[0]-90) -lt .1 -and [math]::Abs($tracks.row_heights_pt[1]-60) -lt .1) 'Office measures native table tracks after reopening'
     Assert-Test ($renderOnly.edit_probe.status -eq 'NOT_REQUESTED' -and -not (Test-Path -LiteralPath (Join-Path $root 'render-only/edit-probe.pptx'))) 'Render-only invocation creates no probe'
     $plan=@(
         @{op='text';name='label-main';value='Edited native text'},
@@ -117,3 +124,4 @@ finally {
     $report|ConvertTo-Json -Depth 10
 }
 if($fatal){exit 1}
+exit 0

@@ -16,7 +16,7 @@ required inventory from a candidate's shape/text list. Simple primitives need no
 segmentation; organic components need source-supported geometry, not a generic
 protein/cell template. Quantitative series keep their curve contract.
 
-The adapter supports native text, rectangles, observed solid SVG, source-color
+The adapter supports native text, rectangular data tables, rectangles, observed solid SVG, source-color
 tracing, source-fitted/canonical native Paint, approved independent pictures and
 qualified rectangular bound links on one source-pixel canvas.
 PDF source extraction, existing-deck editing and other
@@ -83,7 +83,7 @@ optional v4 `editing_groups` defined below.
 For example, `{"version":4,"slide_width_inches":12}` enables the current routes.
 Version 1 retains binary/native compatibility; 2 adds `closed_form` layers;
 3 adds [source-field fitting](source-fields.md); 4 adds hybrid pictures, semantic
-editing groups and rectangular bindings. Earlier routes retain behavior.
+editing groups, rectangular bindings and native tables. Earlier routes retain behavior.
 `source.sha256` is required; `canvas` dimensions equal the original raster pixels.
 The slide preserves that aspect ratio. Other feature schemas remain applicable.
 Plain rectangles and bound links explicitly block implicit theme shadows. Declared
@@ -97,6 +97,7 @@ representation and exact text; do not repeat these in a second scene inventory.
 |---|---|---|
 | `text` | `options`: measured `font_size_px`; optional `font`, `bold`, `color`, `align` | `text_draw`; text comes from the item's `text` |
 | `rectangle` | `options`: optional `fill`, `stroke`, positive `stroke_pt` | `rectangle_draw`; only observed rectangular shapes/decorations |
+| `table` | Source tracks, cell text and style under [Native tables](#native-tables) | One editable Office table with addressable cells |
 | `svg` | `asset`: source-derived `path`, `sha256` | `read_vectors` + `svg_draw`; restricted native SVG, no pictures or outlined labels |
 | `trace` | `extract`: method/observations below; `trace`: `colors`, `representation`, `max_native_paths`, `max_native_commands` | `extract_source_object` + `trace_component` + `svg_draw` |
 | `native_component` | Same ID/output_name as its canonical `native_components` entry; optional v3 `field_fit` under [source-fields](source-fields.md) | `manifest_component_draw` + existing Paint emitter |
@@ -320,3 +321,35 @@ inventory still determines whether anything was omitted, and source review still
 determines whether endpoint identities are correct. `visual_review` remains
 `NOT_PERFORMED` until separately documented actual-render inspection. Do not run a
 second independent renderer merely to manufacture an extra PASS.
+
+### Native tables
+
+For a rectangular source grid, use one v4 item with `role: table`, its source
+`bbox`, and `construction.kind: table`. Give the observed grid as `options`:
+
+```json
+{"column_widths_px":[100,80],"row_heights_px":[36,32],
+ "style":{"font":"Arial","font_size_px":16,"align":"center"},
+ "cells":[[{"text":"Measurements","col_span":2,"style":{"fill":"DCEBF0","bold":true}},null],
+          ["0.18",""]]}
+```
+
+Widths and heights sum to the observed box. Each cell contains a verbatim string
+or an object with `text`, optional positive `row_span`/`col_span` and optional
+`style`. Use `null` only for coordinates covered by another cell. An empty string
+is a visible blank. Preserve explicit newlines, repeated labels and inequalities.
+Text uses one font size per cell with middle vertical alignment and zero insets.
+Style supports `font`, `font_size_px`, `align`, `bold`, RGB `color` and RGB
+`fill` (null for no fill). Optional `borders` maps `left/right/top/bottom` to
+e.g. `{"color":"8798A8","width_px":1}`; null clears an inherited side.
+The table remains a top-level editing unit. Use other qualified authoring routes
+for rotations, nested objects, rich cell runs or finer cell typography.
+
+The normal quality report (`editability → content_integrity.tables`) checks the
+saved table identity, physical row lengths, tracks, cell text, solid fills and merge ownership.
+With fresh `--office-evidence`, `office_table_layout` compares each rendered
+row height and column width to the observed grid. This detects PowerPoint expanding
+a row after opening the file. An absent editor measurement stays unverified.
+Use the Office render to judge borders and text fit inside each cell. Record uncertain readings
+from screenshots in the manifest. Coordinates and transcription are supplied by
+the reconstruction step; this writer does not perform automatic table recognition.

@@ -209,6 +209,12 @@ def compare_masks(first, second):
     return result
 
 
+def support_region(mask):
+    """Largest 4-connected disagreement, including cracks open at the edge."""
+    _, regions = label_regions(mask, diagonal=False)
+    return max(regions, key=lambda region: region['area'], default={'area': 0, 'bbox': None})
+
+
 def coverage_changes(first, second):
     """Locate new voids and filled source holes; never repair either mask.
 
@@ -235,6 +241,8 @@ def coverage_changes(first, second):
         introduced_hole_pixels=sum(r['changed_pixels'] for r in introduced),
         filled_source_hole_pixels=sum(r['changed_pixels'] for r in filled),
         missing_support_regions=missing,
+        connected_missing_pixels=max((r['area'] for r in missing), default=0),
+        connected_extra_pixels=support_region(second & ~first)['area'],
         scope='source-visible support only; crop-edge background is not a hole')
 
 
@@ -258,7 +266,8 @@ def validate_structure(value):
     if 'coverage' in value:
         coverage=value['coverage']
         fields={'max_introduced_hole_pixels','max_filled_source_hole_pixels'}
-        if not isinstance(coverage,dict) or set(coverage)!=fields or any(
+        optional={'max_connected_missing_pixels','max_connected_extra_pixels'}
+        if not isinstance(coverage,dict) or not fields <= set(coverage) <= fields | optional or any(
                 type(v)is not int or not 0<=v<=MAX_PIXELS for v in coverage.values()):
             errors.append('coverage requires bounded integer new-hole and filled-source-hole pixel limits')
     return errors
@@ -268,11 +277,13 @@ def compare(first, second, contract):
     errors = validate_structure(contract)
     if errors:
         raise ValueError('; '.join(errors))
-    result = compare_masks(select(first,contract['selector']), select(second,contract['selector']))
+    source = select(first,contract['selector'])
+    render = select(second,contract['selector'])
+    result = compare_masks(source, render)
     if 'coverage' in contract:
-        result['coverage']=coverage_changes(select(first,contract['selector']),select(second,contract['selector']))
-        result['coverage']['passed']=all(result['coverage'][k] <= contract['coverage']['max_'+k]
-            for k in ('introduced_hole_pixels','filled_source_hole_pixels'))
+        result['coverage']=coverage_changes(source, render)
+        result['coverage']['passed']=all(result['coverage'][key.removeprefix('max_')] <= limit
+                                         for key, limit in contract['coverage'].items())
     topology_equal = all(result['source_topology'][key] == result['render_topology'][key] for key in ('components','holes'))
     result.update(topology_equal=topology_equal, topology_gate=contract['topology'],
                   coordinate_frame='region_local_source_pixels', matte='white',

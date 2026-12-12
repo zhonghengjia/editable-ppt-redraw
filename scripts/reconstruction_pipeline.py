@@ -161,7 +161,7 @@ def validate_contract(manifest):
             kind = recipe['kind']
             specific = {'text': {'options'}, 'rectangle': {'options'},
                         'svg': {'asset'}, 'trace': {'extract', 'trace'}, 'native_component': set(),
-                        'picture': set(), 'rect_link': {'options'}}
+                        'picture': set(), 'rect_link': {'options'}, 'table': {'options'}}
             if kind not in specific:
                 raise ValueError(identity + ': unsupported route; no template fallback')
             if kind in ('picture', 'rect_link') and config['version'] < 4:
@@ -198,6 +198,13 @@ def validate_contract(manifest):
             if kind == 'text':
                 _keys(recipe['options'], ('font_size_px',), ('color', 'font', 'bold', 'align'))
                 text_draw(item['text'], **recipe['options'])
+            elif kind == 'table':
+                from native_tables import observed_cells
+                if config['version'] < 4 or item['role'] != 'table' or role == 'container':
+                    raise ValueError(identity + ': native table requires version 4 and role table')
+                if any(identity in group.members for group in groups):
+                    raise ValueError(identity + ': keep the native table as its own editing unit')
+                observed_cells(recipe['options'], item['bbox'])
             elif kind == 'rectangle':
                 _keys(recipe['options'], (), ('fill', 'stroke', 'stroke_pt'))
                 for key in ('fill', 'stroke'):
@@ -808,6 +815,9 @@ def build(prepared, output, *, review=None, node=None):
             elif kind == 'text':
                 bbox = recipe.get('frame_bbox', bbox)
                 draw = text_draw(item['text'], **recipe['options'])
+            elif kind == 'table':
+                from native_tables import table_draw
+                draw = table_draw(item)
             elif kind == 'native_component':
                 draw = manifest_component_draw(component_builder, item['id'], base_dir=prepared)
             elif kind == 'picture':
@@ -828,6 +838,9 @@ def build(prepared, output, *, review=None, node=None):
         deck.slide_width, deck.slide_height = Inches(frame.viewport[2]), Inches(frame.viewport[3])
         scene_receipt = assemble_pptx(deck.slides.add_slide(deck.slide_layouts[6]),
                                     ReconstructionScene(frame, nodes, _editing_groups(data['construction'])))
+        from native_revision import capture
+        resolved = copy.deepcopy(drawing_manifest)
+        resolved['native_scene'] = capture(deck.slides[0], resolved['source_inventory'], scene_receipt)
         stream = io.BytesIO()
         deck.save(stream)
         payload = stream.getvalue()
@@ -841,7 +854,6 @@ def build(prepared, output, *, review=None, node=None):
                 if hasattr(shape, 'shapes'):
                     yield from walk(shape.shapes)
         actual_by = {s.name: s for s in walk(actual)}
-        resolved = copy.deepcopy(drawing_manifest)
         resolved['source']['path'] = str(source)
         if data['construction']['version'] >= 4:
             portable = _stage_component_inputs(frozen_manifest, prepared, output)
@@ -853,7 +865,8 @@ def build(prepared, output, *, review=None, node=None):
             item.update(output_name=item['id'], output_id=str(actual_by[item['id']].shape_id), output_slide=1)
             if item['role'] == 'text' and actual_by[item['id']].text != item['text']:
                 raise ValueError(item['id'] + ': saved text mismatch')
-        expected = []
+        from scene_readback import links
+        expected = links(resolved['source_inventory'])
         for item in data['source_inventory']:
             if item['construction']['kind'] != 'rect_link':
                 continue
@@ -863,8 +876,6 @@ def build(prepared, output, *, review=None, node=None):
                 bindings = connector._element.xpath('./p:nvCxnSpPr/p:cNvCxnSpPr/a:' + tag)
                 if len(bindings) != 1 or bindings[0].get('id') != str(actual_by[identity].shape_id):
                     raise ValueError(item['id'] + ': saved connector binding disagrees with exact source/target ID')
-            expected.append({'slide': 1, 'name': item['id'], 'source': source_id, 'target': target_id,
-                             'start_arrow': 'none', 'end_arrow': 'triangle'})
         with artifact.open('xb') as target:
             target.write(payload)
         write_json(output / 'resolved-manifest.json', resolved)
@@ -900,6 +911,12 @@ def main():
     revision.add_argument('input', type=Path)
     revision.add_argument('changes', type=Path)
     revision.add_argument('output', type=Path)
+    native = sub.add_parser('revise-native', help='Apply an inspected native drawing or axis plan to a new copy')
+    native.add_argument('input', type=Path)
+    native.add_argument('plan', type=Path)
+    native.add_argument('output', type=Path)
+    native.add_argument('--input-sha256', required=True)
+    native.add_argument('--reference', type=Path)
     for command in ('doctor', 'prepare', 'build'):
         p = sub.add_parser(command)
         p.add_argument('input', type=Path)
@@ -912,6 +929,12 @@ def main():
             p.add_argument('--review', type=Path)
     args = parser.parse_args()
     try:
+        if args.command == 'revise-native':
+            from native_revision import review
+            result = review(args.input, args.plan, load('audit-pptx-editability').slide_parts_in_order,
+                            args.reference, args.output, args.input_sha256)
+            print(json.dumps(result, ensure_ascii=False))
+            return 0
         if args.command == 'revise-text':
             changed = revise_text(args.input, args.changes, args.output)
             print(json.dumps({'status': 'REVISED_INPUT', 'manifest': str(args.output), 'changed_ids': changed}, ensure_ascii=False))

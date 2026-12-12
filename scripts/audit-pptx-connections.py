@@ -74,7 +74,7 @@ def audit(path, require_bound=False, expected=None, tolerance_pt=0.25):
                     issue('duplicate_connector_name', index, name, 'Names must identify one connection')
                 seen.add(key)
                 for requirement in requirements:
-                    for field in ('source', 'target', 'start_arrow', 'end_arrow'):
+                    for field in ('source', 'target', 'source_port', 'target_port', 'start_arrow', 'end_arrow'):
                         if field in requirement and record[field] != requirement[field]:
                             issue('semantic_connection_mismatch', index, name,
                                   f'{field}: expected {requirement[field]!r}; got {record[field]!r}')

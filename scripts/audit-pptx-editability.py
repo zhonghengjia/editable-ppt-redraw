@@ -718,7 +718,14 @@ def audit_pptx(
     ]
 
     inventory_report = audit_text_inventory(source_inventory, objects)
+    tables = [item for item in (source_inventory or []) if isinstance(item, dict)
+              and isinstance(item.get('construction'), dict) and item['construction'].get('kind') == 'table']
+    table_report = []
+    if tables:
+        from native_tables import audit_tables
+        table_report = audit_tables(path, tables, (component_manifest or {}).get('canvas', {}).get('width'))
     totals = {
+        "table_mismatches": sum(len(entry["errors"]) for entry in table_report),
         "missing_inventory_items": sum(not item["valid"] for item in inventory_report),
         "slides": len(slides),
         "native_objects": sum(int(slide["native_object_count"]) for slide in slides),
@@ -760,6 +767,7 @@ def audit_pptx(
         + int(totals["mojibake_texts"])
         + int(totals["missing_required_texts"])
         + int(totals["missing_inventory_items"])
+        + int(totals["table_mismatches"])
         + int(totals["zero_byte_media"])
         + int(totals["external_resources"])
         + int(totals["broken_internal_resources"])
@@ -783,6 +791,7 @@ def audit_pptx(
         "unverified": component_report.get('unverified', []) if component_report else [],
         "slides": slides,
         "content_integrity": {
+            "tables": table_report,
             "inventory": inventory_report,
             "required_texts": required_texts,
             "missing_required_texts": missing_required_texts,
@@ -825,6 +834,9 @@ def print_summary(report: dict[str, object]) -> None:
             print(f"  WARNING: {warning}")
     for value in report["content_integrity"]["missing_required_texts"]:
         print(f"  RISK: Missing required text: {value}")
+    for entry in report["content_integrity"]["tables"]:
+        for error in entry["errors"]:
+            print(f"  RISK: Table {entry['id']} on slide {entry['slide']}: {error}")
     for part in report["package_integrity"]["zero_byte_media"]:
         print(f"  RISK: Zero-byte media part: {part}")
     for relation in report["package_integrity"]["external_resources"]:

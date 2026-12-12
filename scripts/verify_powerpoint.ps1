@@ -10,6 +10,8 @@ Operations: {"op":"text","name":"label","value":"New text","slide":1},
 Requested edit names must be globally unique, including group children. Duplicate
 names remain in read-only evidence. Slide defaults to 1.
 Text bounds are PowerPoint TextRange bounds in slide points, not exact glyph masks.
+IsolationManifest is a resolved inventory. Units declaring isolated_checks are
+exported on transparent backgrounds and their hashes recorded on the shape entries.
 No automatic rerouting, reconnection, port edits, application Quit, or process kill.
 #>
 [CmdletBinding()]
@@ -17,7 +19,8 @@ param(
     [Parameter(Mandatory)][string]$Artifact,
     [Parameter(Mandatory)][string]$OutputDir,
     [string]$EditPlan,
-    [ValidateRange(320,8192)][int]$RenderWidth = 1600
+    [ValidateRange(320,8192)][int]$RenderWidth = 1600,
+    [string]$IsolationManifest
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -125,7 +128,20 @@ function Add-ShapeEntry($Shape,[int]$SlideIndex,[string[]]$Parents,$State,$Slide
         } finally { Release-Com $range; Release-Com $frame }
     }
     if ($Shape.Connector -eq -1) { $SlideRecord.connectors.Add((Get-Binding $Shape)) }
-    if ($Shape.HasTable -eq -1) { $SlideRecord.unverified.Add("$name`: table-cell text bounds are not supported by this shape-level collector") }
+    if ($Shape.HasTable -eq -1) {
+        $table=$null; $rows=$null; $cols=$null
+        try {
+            $table=$Shape.Table; $rows=$table.Rows; $cols=$table.Columns
+            $item.row_heights_pt=@(for ($k=1; $k -le $rows.Count; $k++) {
+                $row=$rows.Item($k); try { [double]$row.Height } finally { Release-Com $row }
+            })
+            $item.column_widths_pt=@(for ($k=1; $k -le $cols.Count; $k++) {
+                $col=$cols.Item($k); try { [double]$col.Width } finally { Release-Com $col }
+            })
+        } catch { $SlideRecord.unverified.Add("$name`: Office table tracks unavailable") }
+        finally { Release-Com $cols; Release-Com $rows; Release-Com $table }
+        $SlideRecord.unverified.Add("$name`: table-cell text bounds are not supported by this shape-level collector")
+    }
     if ($Shape.Type -eq 6) {
         $children = $null
         try {
@@ -262,6 +278,20 @@ try {
     $snapshot=New-Snapshot $deck $outputPath $true
     $record.slide_width_pt=$snapshot.width; $record.slide_height_pt=$snapshot.height; $record.slides=$snapshot.slides.ToArray()
     $record.ambiguous_names=@($snapshot.ambiguous | Sort-Object)
+    if ($IsolationManifest) {
+        $resolved=Get-Content -LiteralPath $IsolationManifest -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
+        foreach ($item in $resolved.source_inventory) {
+            if (-not $item.Contains('isolated_checks')) { continue }
+            $name=[string]$item.output_name
+            if (-not $snapshot.map.ContainsKey($name) -or $snapshot.ambiguous.Contains($name)) { continue }
+            $entry=$snapshot.map[$name]
+            if ($entry.slide -ne $item.output_slide -or $entry.record.shape_id -ne [int]$item.output_id -or $entry.record.name -cne $name) { continue }
+            $file="unit-$($entry.slide)-$($entry.record.shape_id).png"
+            $dest=Join-Path $outputPath $file
+            $entry.shape.Export($dest,2,[int](2*$snapshot.width),[int](2*$snapshot.height),1)
+            $entry.record.isolated_export=[ordered]@{path=$file;sha256=(Get-Sha $dest)}
+        }
+    }
     Assert-PlanTargets $plan $snapshot
     $bindings=Get-ConnectorSignature $snapshot
     Clear-Snapshot $snapshot; $snapshot=$null

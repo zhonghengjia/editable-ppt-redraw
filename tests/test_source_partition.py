@@ -56,6 +56,40 @@ class PartitionTests(unittest.TestCase):
         b,eb=marked_partition(self.image,self.support,markers())
         self.assertTrue(np.array_equal(a,b));self.assertEqual(ea['label_sha256'],eb['label_sha256'])
 
+    def test_backing_only_under_bound_opaque_cover(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            source,support,back=[root/name for name in ('source.png','visible.png','full.png')]
+            def bind(path,pixels):
+                Image.fromarray(pixels.astype('uint8')*255).save(path)
+                return hashlib.sha256(path.read_bytes()).hexdigest()
+            self.image.save(source)
+            self.support[2,3]=False
+            full=self.support.copy()
+            full[:,9:]=False
+            layer=dict(path=back.name,sha256=bind(back,full),observation='separate left layer',behind=['right'])
+            paints=dict(left=dict(fill='A05046',observation='red'),right=dict(fill='465AA0',observation='blue'))
+            plan=dict(source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),source_bbox=[0,0,12,10],
+                      support_sha256=bind(support,self.support),support_observation='opening at 3,2',
+                      markers=markers(),colors_per_part=4,max_native_paths=20,max_native_commands=150,
+                      surface_paints=paints,backing_layers={'left':layer})
+            _,labels,e=build_source_partition(source,support,plan)
+            self.assertEqual(e['parts'][0]['covered_pixels'],30)
+            self.assertEqual(e['parts'][0]['behind'],['right'])
+            self.assertEqual(labels[2,3],0)
+            self.assertEqual(labels[2,7],2)
+            for fields in [dict(sha256='0'*64),dict(behind=['wrong']),dict(path='../full.png')]:
+                with self.assertRaises(ValueError):
+                    build_source_partition(source,support,dict(plan,backing_layers={'left':dict(layer,**fields)}))
+            with self.assertRaisesRegex(ValueError,'opaque'):
+                build_source_partition(source,support,dict(plan,surface_paints={'left':paints['left']}))
+            for x in (3,4):
+                changed=full.copy()
+                changed[2,x]=not changed[2,x]
+                layer['sha256']=bind(back,changed)
+                with self.assertRaises(ValueError):
+                    build_source_partition(source,support,plan)
+
     def test_real_native_components_and_hash_binding(self):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder);source=root/'source.png';support=root/'support.png'
@@ -77,6 +111,20 @@ class PartitionTests(unittest.TestCase):
             with self.assertRaises(GeometryLimit):build_source_partition(source,support,bad)
 
 class CoverageTests(unittest.TestCase):
+    def test_open_cut_contract_and_reversed_extra(self):
+        a=Image.new('RGB',(20,20),'white')
+        a.paste('black',(1,0,19,19))
+        b=a.copy()
+        b.paste('white',(6,0,7,8))
+        limits=dict(max_introduced_hole_pixels=0,max_filled_source_hole_pixels=0,
+                    max_connected_missing_pixels=7,max_connected_extra_pixels=7)
+        contract=dict(selector=dict(rgb=[[0,150]]*3,differences=[],observation='test'),
+                      min_iou=.5,max_boundary_px=20,max_boundary_p95_px=20,
+                      topology='report_only',rationale='narrow cut',coverage=limits)
+        for start,end in ((a,b),(b,a)):
+            self.assertFalse(compare(start,end,contract)['coverage']['passed'])
+        self.assertTrue(compare(a,a,contract)['passed'])
+
     def test_new_hole(self):
         a=np.ones((10,10),bool);b=a.copy();b[4:6,4:6]=False
         result=coverage_changes(a,b)

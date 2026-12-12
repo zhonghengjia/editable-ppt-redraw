@@ -15,6 +15,42 @@ overrides the manifest profile (otherwise `standard`). Select the truthful profi
 under [execution-profiles](execution-profiles.md); no override disables declared
 contracts. Working notes cannot establish undeclared machine inventory coverage.
 
+## Authored scene readback
+
+New builds retain per-property digests for native components, traces and SVG
+shapes. Reopening compares members, nested frames, geometry, explicit paint and
+visibility. It also checks declared group membership and frame, and flags paint
+order inversions for overlapping declared boxes. Older manifests lack these
+observations. A difference can be intentional or reflect a serialization change.
+Inspect it before applying a [reviewed revision](native-revision.md).
+Use `--native-plan` for named axis constraints or reference-based restoration even
+when a legacy PPTX has no build manifest. Read its result separately from other checks.
+
+For a construction run, pass the **resolved manifest** from the build directory when
+reopening the PPTX. The runner binds each saved object by slide, ID and name. It
+checks authored text and native rectangles against the source recipe, including
+exact text, effective run/paragraph style, placement in group coordinates, visible
+state and explicit paint-order dependencies. A new top-level, axis-aligned solid
+rectangle covering an entire authored label is reported by label and occluder.
+Partial coverage, arbitrary clipping and visual similarity still need render review.
+Unresolved theme styling is identified in the readback. Native straight links also
+carry their expected endpoints, ports, direction and stroke in the resolved recipe.
+The optional connection file continues to support independently supplied requirements.
+
+Maintainers can run the same offline regression used during development:
+
+```sh
+python tests/exercise_scene_mutations.py --layouts 50 --output new-scene-campaign
+```
+
+Each layout produces 26 distinct faults and six equivalent or unchanged controls.
+Add `--compound` for 100 double faults and 100 triple faults per layout. A case
+scores only when every expected object and property is identified. For movable
+parts, pair these package checks with the [isolated render checks](component-fidelity.md#isolated-editing-units).
+The output directory must be new. Its summary distinguishes localized detections from
+misses and mistaken rejections. The small CI test uses one layout plus independent
+foreground and connector edits. [Source review](../research/2026-12-03-scene-mutation.md)
+
 ## Status contract
 
 | Status | Meaning |
@@ -43,6 +79,7 @@ auditors a second time on unchanged inputs merely because a reference shows thei
 | `typography_hierarchy` | Actual PPTX runs or resolved per-run layout | [typography-hierarchy](typography-hierarchy.md) |
 | `curve_fidelity` | Actual native PPTX custom paths; other targets unverified | [curve-fidelity](curve-fidelity.md) |
 | Every PPTX | Native binding inspection; optional `--expected-connections` adds source/target and arrow expectations | [native-toolkit](native-toolkit.md) |
+| Native table recipe | Saved cell matrix, fill, spans and physical grid. With `--office-evidence`, verify actual row heights and column widths after PowerPoint layout. | [Native tables](source-assembly.md#native-tables) |
 | Orthogonal grammar, incomplete native geometry | Named-segment audit on reopened layout | [connector-geometry](connector-geometry.md) |
 | `regional_fidelity`, `fidelity_sensitive` or `structure_sensitive` | Original source vs final render via `--render-evidence` and existing Node. Structural-only declarations invoke the same auditor. | [regional-fidelity](regional-fidelity.md) |
 | `surface_relations` or `surface_detail` | Native host/detail landmarks, containment and paint order | [component-fidelity](component-fidelity.md) |

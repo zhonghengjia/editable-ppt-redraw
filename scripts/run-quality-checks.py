@@ -22,7 +22,8 @@ def load(name):
 
 
 def run_checks(artifact, manifest_path=None, layout_path=None, expected_path=None, profile=None,
-               render_evidence=None, node=None, office_evidence=None, clearance_review=None):
+               render_evidence=None, node=None, office_evidence=None, clearance_review=None,
+               native_plan=None, native_reference=None):
     artifact = Path(artifact)
     checks = []
     manifest = {}
@@ -70,10 +71,22 @@ def run_checks(artifact, manifest_path=None, layout_path=None, expected_path=Non
                'dense requires a manifest; other profiles may use working notes', selected == 'dense')
 
     pptx = artifact.suffix.lower() == '.pptx'
+    if (native_plan or native_reference) and (not pptx or not native_plan):
+        record('native_plan','FAIL','native plan requires a PPTX and a plan file')
+    scene = None
     if pptx:
-        audited('editability', lambda: load('audit-pptx-editability').audit_pptx(
+        package = load('audit-pptx-editability')
+        if native_plan:
+            audited('native_plan',lambda: load('native_revision').review(
+                artifact, native_plan, package.slide_parts_in_order, native_reference))
+        audited('editability', lambda: package.audit_pptx(
             artifact, .8, source_inventory=manifest.get('source_inventory', []),
             component_manifest=manifest, manifest_path=manifest_path))
+        if manifest.get('construction') and any(
+                isinstance(i, dict) and i.get('construction') and 'output_id' in i
+                for i in manifest.get('source_inventory', [])):
+            scene = load('scene_readback')
+            audited('authored_scene', lambda: scene.audit(artifact, manifest, package.slide_parts_in_order))
     else:
         module = load('audit-editable-source')
         fmt = module.detect_format(artifact, None)
@@ -96,6 +109,14 @@ def run_checks(artifact, manifest_path=None, layout_path=None, expected_path=Non
     office_module = load('office_evidence') if pptx and office_evidence else None
     office_snapshot = office_module.read(artifact, office_evidence, digest) if office_module else None
     inventory = manifest.get('source_inventory', [])
+    if pptx and isinstance(inventory,list):
+        unresolved=[i.get('id') for i in inventory if isinstance(i,dict) and 'surface_editing' in i
+                    and (not scene or not i.get('construction') or 'output_id' not in i)]
+        if unresolved:
+            record('surface_editing','NOT_VERIFIED',{'unresolved_units':unresolved})
+    isolation = [item for item in inventory if isinstance(item, dict) and 'isolated_checks' in item] if isinstance(inventory, list) else []
+    if pptx and isolation:
+        audited('isolated_units', lambda: load('isolated_units').audit(isolation, office_snapshot))
     if office_snapshot is not None and isinstance(inventory, list):
         authored_text = [item for item in inventory
                          if isinstance(item, dict) and isinstance(item.get('construction'), dict)
@@ -106,6 +127,15 @@ def run_checks(artifact, manifest_path=None, layout_path=None, expected_path=Non
             # An observed defect matters even if unsupported text elsewhere
             # prevents a complete Office layout measurement.
             checks[-1]['required_for_automation'] = checks[-1]['status'] == 'FAIL'
+    authored_tables = [item for item in (inventory if isinstance(inventory, list) else [])
+                       if isinstance(item, dict) and isinstance(item.get('construction'), dict)
+                       and item['construction'].get('kind') == 'table']
+    if pptx and authored_tables:
+        if office_snapshot is None:
+            record('office_table_layout', 'NOT_VERIFIED', 'PowerPoint track measurements not supplied', False)
+        else:
+            audited('office_table_layout', lambda: office_module.table_layout(
+                office_snapshot, authored_tables, manifest['canvas']))
     layouts = None
     layout_source = None
     if layout_path:
@@ -202,7 +232,11 @@ def run_checks(artifact, manifest_path=None, layout_path=None, expected_path=Non
     native = None
     if pptx:
         def connections():
-            expected = json.loads(Path(expected_path).read_text(encoding='utf-8')) if expected_path else None
+            expected = json.loads(Path(expected_path).read_text(encoding='utf-8')) if expected_path else []
+            if scene:
+                for link in scene.links(inventory):
+                    if link not in expected:
+                        expected.append(link)
             return load('audit-pptx-connections').audit(artifact, bool(expected_path), expected)
         native = audited('native_connections', connections)
         if native and native.get('geometry_unverified'):
@@ -245,6 +279,8 @@ def main():
     parser.add_argument('--manifest', type=Path)
     parser.add_argument('--layout', type=Path)
     parser.add_argument('--expected-connections', type=Path)
+    parser.add_argument('--native-plan', type=Path, help='Reviewed axis or native drawing constraints')
+    parser.add_argument('--native-reference', type=Path, help='Reviewed original for selected drawing properties')
     parser.add_argument('--profile', choices=('fast', 'standard', 'dense'))
     parser.add_argument('--render-evidence', type=Path)
     parser.add_argument('--node', help='Existing Node.js runtime for local component checks')
@@ -254,9 +290,10 @@ def main():
     parser.add_argument('--fail-on-risk', action='store_true')
     args = parser.parse_args()
     report = run_checks(args.artifact, args.manifest, args.layout, args.expected_connections, args.profile,
-                        args.render_evidence, args.node, args.office_evidence, args.clearance_review)
+                        args.render_evidence, args.node, args.office_evidence, args.clearance_review,
+                        args.native_plan, args.native_reference)
     if args.json:
-        if args.json.resolve() in {p.resolve() for p in (args.artifact, args.manifest, args.layout, args.expected_connections, args.render_evidence, args.office_evidence, args.clearance_review) if p}:
+        if args.json.resolve() in {p.resolve() for p in (args.artifact, args.manifest, args.layout, args.expected_connections, args.render_evidence, args.office_evidence, args.clearance_review, args.native_plan, args.native_reference) if p}:
             parser.error('report must not overwrite an input')
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')

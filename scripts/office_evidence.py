@@ -170,6 +170,41 @@ def _normalized_text(text):
     return unicodedata.normalize('NFC', text.replace('\r\n', '\n').replace('\r', '\n').replace('\v', '\n'))
 
 
+def table_layout(evidence, items, canvas):
+    """Compare real PowerPoint tracks with observed source lengths in slide points."""
+    result = {'checked': [], 'issues': [], 'unverified': []}
+    if evidence['status'] != 'BOUND':
+        result['unverified'] = list(evidence['unverified']) or ['fresh Office snapshot required']
+        return result
+    sx, sy = _scale(evidence, canvas)
+    for item in items:
+        page = item.get('output_slide', 1)
+        name = item.get('output_name', item['id'])
+        matches = [s for slide in evidence['slides'] if slide['index'] == page for s in slide['shapes']
+                   if s['name'] == name and str(s.get('shape_id')) == item.get('output_id')]
+        if (len(matches) != 1 or matches[0].get('type') != 19 or matches[0].get('parent_groups')
+                or not _unrotated(matches[0])):
+            result['unverified'].append(f'{name}: native top-level table binding required')
+            continue
+        opts = item['construction']['options']
+        for axis, expected, scale in (('row_heights_pt', opts['row_heights_px'], sy),
+                                      ('column_widths_pt', opts['column_widths_px'], sx)):
+            actual = matches[0].get(axis)
+            if not isinstance(actual, list) or not all(_finite(v) and v > 0 for v in actual):
+                result['unverified'].append(f'{name}: no valid Office {axis}')
+                continue
+            if len(actual) != len(expected):
+                result['issues'].append(dict(table=name, axis=axis, expected_count=len(expected), actual_count=len(actual)))
+                continue
+            result['checked'].append(dict(table=name, axis=axis, count=len(actual)))
+            for index, (measured, pixels) in enumerate(zip(actual, expected), 1):
+                # Allow sub-point rounding of Office's page and track dimensions.
+                if abs(measured - pixels/scale) > .25:
+                    result['issues'].append(dict(table=name, axis=axis, index=index,
+                                                 expected_pt=pixels/scale, actual_pt=measured))
+    return result
+
+
 def text_layout(evidence, inventory):
     """Compare rendered lines and frame containment for resolved native text."""
     result = {'valid': True, 'checked': [], 'issues': [], 'unverified': []}

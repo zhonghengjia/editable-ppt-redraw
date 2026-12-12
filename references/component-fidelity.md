@@ -34,6 +34,46 @@ The small router does not waive feature requirements. Select all applicable rows
 do not load tracing recipes for reliable native source paths. Construction masks
 and traces are not final-output acceptance evidence.
 
+## Isolated editing units
+
+When separation changes what the reader can see, specify what belongs to each movable
+object before tracing. A rim owns its signed contour including voids; a confirmed
+continuous interior owns its own fill. For marked partitions, an optional
+`surface_paints` map in the existing assembly plan accepts a marker ID and
+`{"fill": <native solid or gradient>, "observation": "..."}`. This traces that
+owner once with the existing boundary tracer and applies the supplied paint as a
+single editable shape. Other owners retain their selected palette method.
+Use the existing source-field fitter for measured gradient stops. Occluded structure
+can remain unknown. Source-specific surface texture can require multiple paths.
+
+On the source inventory item, record `surface_editing: "single_gradient"` or
+`"single_fill"` when the editor must expose one paint surface. Mark distinctive
+holes, ink or colors on the object in its own export frame. For example,
+`"isolated_checks":[{"name":"open-center","kind":"clear","rect":[0.4,0.4,0.6,0.6]}]`.
+Coordinates are left, top, right, bottom in [0,1]. Observe the actual void location;
+a crescent or an off-center opening need not include the center. For a color
+landmark add `"rgb":"277191"`. The optional `scripts/isolated_units.py reference.png`
+drafts sampled observations from an independently sourced transparent component.
+For up to one million pixels with foreground alpha of at least 128, it also
+records a compressed binary mask. Compare at identical dimensions. The check
+excludes the reference's one-pixel boundary band, then reports the largest
+four-connected missing or extra region and its location. The default limit
+is the larger of three pixels and 5% of the short side rounded up, measured
+as a connected pixel count. Different export dimensions stay unverified.
+Use explicit landmark checks for smaller details or semitransparent artwork.
+Keep its source, review the marks and add small distinctive features manually.
+A previous approved export is suitable for regression; it cannot establish agreement
+with the original illustration. Never derive a case's expectations from the candidate being scored.
+
+Pass the resolved source manifest via `-IsolationManifest` when running
+`verify_powerpoint.ps1`; use its Office evidence in the normal quality runner.
+It exports the named unit independently and binds the PNG to the reopened shape ID.
+Missing evidence stays unverified. For a registered reference at the same scale,
+`scripts/isolated_units.py reference.png --compare exported.png` also reports
+Pixelmatch differences on black and white backgrounds. Use a matching local crop
+for fine defects. Inspect the final slide and move a part across its former neighbor
+when checking the behavior of the assembled figure.
+
 ## Acceptance boundary
 
 Accept a component only when source inventory coverage, host-surface relationships, applicable native geometry checks and actual-render review all support it. Pixel metrics remain diagnostics, not proof of biological correctness, topology, attachment or editability. Report region and relation results separately. A correct outer contour with a detached/misaligned inner band or changed occlusion fails even when the regional metric passes; do not describe the whole component as passed from that metric alone.

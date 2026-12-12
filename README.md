@@ -8,6 +8,14 @@ Mermaid/Graphviz 和 HTML。具体编辑能力取决于目标格式。
 
 **更新位置、升级方法及版本说明：[更新手册](UPDATE_GUIDE.md)**
 
+时间轴居中时，可以同时核对节点、时间、图标和引线。指定可信参照后，还可以恢复原生组件的位置、路径、填充及可见性。修正结果另存为新文件。[使用示例](references/native-revision.md) · [24 个项目的星数、附件下载量及源码对照](research/2026-12-12-editable-repair.md)
+
+可以单独检查可移动的细胞壁、图标或曲线，并把连续色调保留为一个可编辑的原生填充。[重建与验证示例](references/component-fidelity.md#isolated-editing-units)
+
+用已解析的源清单重新检查成品时，可定位标签错字、样式漂移、文字被遮住，以及箭头和连接端口丢失。维护者可在新目录复跑 1,300 个故障样例和 300 个正常对照。[检查范围与复跑方法](references/quality-runner.md#authored-scene-readback)
+
+矩形数据表可重建为可按行列编辑的 PowerPoint 原生表格，支持不等列宽、行高、合并表头和按格填色。保存后按格核对数值、留白及合并归属。[表格用法](references/source-assembly.md#native-tables)
+
 历史变更：[CHANGELOG.md](CHANGELOG.md)。
 
 ## 能做什么

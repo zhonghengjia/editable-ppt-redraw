@@ -234,6 +234,14 @@ def validate_manifest(data: Any) -> dict[str, Any]:
             errors.append(f"{location} must be an object")
             continue
         item_id = item.get("id")
+        if "isolated_checks" in item:
+            from isolated_units import validate as validate_isolated
+            try:
+                validate_isolated(item["isolated_checks"])
+            except ValueError as exc:
+                errors.append(f"{location}.isolated_checks: {exc}")
+        if "surface_editing" in item and item["surface_editing"] not in ("single_fill", "single_gradient"):
+            errors.append(f"{location}.surface_editing requires single_fill or single_gradient")
         if not isinstance(item_id, str) or not item_id.strip():
             errors.append(f"{location}.id must be a non-empty string")
         elif item_id in source_item_ids or item_id in module_ids:

@@ -36,7 +36,7 @@ Read only the sections relevant to the current source. These strategies suppleme
 
 ## Tables, matrices, and discrete heatmaps
 
-- Use native tables or aligned editable cell grids so text, borders, fills, and merged regions remain editable in the selected format.
+- For a rectangular observed grid in PowerPoint use the [native table recipe](source-assembly.md#native-tables). For other targets or unsupported geometry, use their native tables or aligned editable cells.
 - Preserve row and column hierarchy, units, footnotes, indentation, symbols, and conditional-color meaning.
 - Do not recalculate, normalize, or reorder values unless explicitly requested.
 

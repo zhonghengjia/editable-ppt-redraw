@@ -2,7 +2,7 @@
 name: editable-ppt-redraw
 description: Rebuild reference images, PDF pages or existing visuals as editable PowerPoint (default), SVG, draw.io or other native formats, with faithful reconstruction, authorized redesign and visual QA. Also use for 图片转ppt skill, 图转可编辑 PPT and 参考图转可编辑矢量图.
 metadata:
-  version: "3.26.0"
+  version: "3.30.0"
 ---
 
 # Editable Visual Reconstruction
@@ -37,6 +37,7 @@ Do not load release history, upstream research or every reference for a redraw.
 | Source feature | Required contract |
 |---|---|
 | Structured diagram, chart, pathway or compartments | [diagram-grammar](references/diagram-grammar.md), [visual-types](references/visual-types.md) |
+| Rectangular data table with observed cells | [Native tables](references/source-assembly.md#native-tables) for PPTX construction and cell-by-cell readback |
 | Editable text; three or more text roles | [text-fidelity](references/text-fidelity.md); [typography-hierarchy](references/typography-hierarchy.md) for role ratios |
 | Meaning-bearing curves, ridges or contours | [curve-fidelity](references/curve-fidelity.md); trace each instance from source coordinates |
 | PPTX links/buses; bordered containers | [connector-geometry](references/connector-geometry.md); [container-geometry](references/container-geometry.md) |
@@ -66,11 +67,15 @@ occlusion is not transparent background.
 Text, quantitative marks, legends and critical relationships stay native.
 Pictures require the approved editing scope; small size, tiling or large native
 object counts do not justify flattening a panel. Color layers are not semantic
-parts, and grouping does not prove attachment or interactive behavior.
+parts, and grouping does not prove attachment or interactive behavior. For a hollow
+shell, continuous surface or part obscured by another, build and inspect the
+[isolated editing unit](references/component-fidelity.md#isolated-editing-units).
 
 Run applicable machine checks through [quality-runner](references/quality-runner.md)
 on the saved/reopened artifact; perform source/render and editor review under
 [quality-rubric](references/quality-rubric.md). Reuse unchanged source evidence, not
 stale output results. Apply the profile's bounded correction and stop conditions.
-For a measured text defect, use the [text correction route](references/text-fidelity.md#office-layout-and-text-correction).
+For timeline centering, axis drift or restoring native parts, use the
+[native revision plan](references/native-revision.md) to inspect named dependents
+and revise a new copy. For text defects use [text correction](references/text-fidelity.md#office-layout-and-text-correction).
 Report actual results and limitations, never an inferred overall PASS.
